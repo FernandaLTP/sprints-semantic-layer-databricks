@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Master Dashboard - Consola de Control de Riesgos Databricks</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { 
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace']
+                    },
+                    colors: {
+                        slate: { 900: '#0f172a', 800: '#1e293b', 700: '#334155', 400: '#94a3b8', 300: '#cbd5e1', 100: '#f1f5f9' },
+                        brand: { blue: '#3b82f6', emerald: '#10b981', amber: '#f59e0b', rose: '#f43f5e', violet: '#8b5cf6' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 2px; }
+        select { -webkit-appearance: none; -moz-appearance: none; appearance: none; }
+        textarea { resize: none; line-height: 1.15; }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen font-sans flex flex-col justify-between select-none">
+
+    <div id="capture-area" class="bg-slate-900 p-1.5 flex-grow flex flex-col justify-between">
+        
+        <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur px-6 py-2.5">
+            <div class="max-w-[100rem] mx-auto flex flex-col sm:flex-row justify-between items-center gap-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-1.5 bg-brand-rose/10 rounded-md text-brand-rose border border-brand-rose/20">
+                        <i class="fa-solid fa-users-gear text-base"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-sm font-bold tracking-tight text-white">SPIN_LCC | Hierarchical Semantics Hub</h1>
+                        <p class="text-[10px] text-slate-400 flex items-center gap-1.5 mt-0.5">
+                            <span class="text-brand-blue font-semibold"><i class="fa-regular fa-calendar"></i> Consola Semántica Ajustada:</span> 
+                            <span id="live-header-date" class="font-mono bg-slate-800 px-1.5 py-0.5 rounded text-slate-300 text-[9px]"></span>
+                        </p>
+                    </div>
+                </div>
+                
+                <div data-html2canvas-ignore="true" class="flex items-center gap-1">
+                    <button onclick="exportToImage()" class="px-2.5 py-1.5 bg-brand-emerald hover:bg-brand-emerald/90 text-white rounded-md text-[10px] font-semibold shadow-md transition flex items-center gap-1">
+                        <i class="fa-solid fa-camera"></i> Guardar PNG
+                    </button>
+                    <button onclick="exportPipelineCSV()" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-md text-[10px] font-semibold border border-slate-700 transition flex items-center gap-1">
+                        <i class="fa-solid fa-file-csv"></i> CSV
+                    </button>
+                    <button onclick="resetPipeline()" class="px-2.5 py-1.5 bg-slate-800 hover:bg-brand-rose/20 hover:text-brand-rose text-slate-400 rounded-md text-[10px] font-semibold border border-slate-700/50 transition flex items-center gap-1">
+                        <i class="fa-solid fa-rotate-right"></i> Reset
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <main class="max-w-[100rem] w-full mx-auto p-2 lg:p-4 space-y-4">
+            
+            <section class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+                <div class="bg-slate-850 border border-slate-800 rounded-xl p-4 grid grid-cols-3 gap-2 shadow-lg">
+                    <div class="bg-slate-900/40 p-2 border border-slate-800 rounded-md flex flex-col justify-between">
+                        <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Avance General</span>
+                        <span id="kpi-progress" class="text-xl font-extrabold text-white">0%</span>
+                        <div class="w-full bg-slate-800 h-1 rounded-full mt-1 overflow-hidden">
+                            <div id="kpi-progress-bar" class="bg-brand-blue h-1 rounded-full transition-all" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    <div class="bg-slate-900/40 p-2 border border-slate-800 rounded-md flex flex-col justify-between">
+                        <span class="text-[9px] font-bold text-brand-rose uppercase tracking-wider block">Semáforos 🔴</span>
+                        <span id="kpi-red-alerts" class="text-xl font-extrabold text-brand-rose animate-pulse">0</span>
+                    </div>
+                    <div class="bg-slate-900/40 p-2 border border-slate-800 rounded-md flex flex-col justify-between">
+                        <span class="text-[9px] font-bold text-brand-emerald uppercase tracking-wider block">Capas OK 🟢</span>
+                        <span id="kpi-completed" class="text-xl font-extrabold text-brand-emerald">0</span>
+                    </div>
+                </div>
+
+                <div id="workspace-filters" data-html2canvas-ignore="true" class="bg-slate-850 border border-slate-800 rounded-xl p-4 flex flex-col justify-center space-y-2 shadow-lg">
+                    <span class="text-[10px] font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1"><i class="fa-solid fa-user-gear text-slate-400"></i> Filtrar ambas tablas por Personal</span>
+                    <div class="grid grid-cols-2 gap-2">
+                        <select id="filter-analytics" onchange="applyFilters()" class="bg-slate-900 border border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-brand-blue cursor-pointer">
+                            <option value="all">📊 Analytics (Todos)</option>
+                            <option value="Victor">Victor</option>
+                            <option value="Gerardo">Gerardo</option>
+                        </select>
+                        <select id="filter-engineer" onchange="applyFilters()" class="bg-slate-900 border border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-brand-blue cursor-pointer">
+                            <option value="all">⚡ Ingeniería (Todos)</option>
+                            <option value="Jaen">Jaen</option>
+                            <option value="Vero">Vero</option>
+                            <option value="Sergio">Sergio</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="bg-slate-850 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-center gap-2 text-[10px] shadow-lg">
+                    <div class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-slate-900 border border-slate-800 rounded"></span> <span class="text-slate-500">—</span></div>
+                    <div class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-slate-800 border border-slate-700 rounded"></span> <span class="text-slate-400">Plan</span></div>
+                    <div class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-brand-blue/20 border border-brand-blue rounded"></span> <span class="text-brand-blue">Proc</span></div>
+                    <div class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-brand-rose/20 border border-brand-rose rounded"></span> <span class="text-brand-rose">Block</span></div>
+                    <div class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-brand-violet/20 border border-brand-violet rounded"></span> <span class="text-brand-violet">Vac</span></div>
+                    <div class="flex items-center gap-1"><span class="w-2.5 h-2.5 bg-brand-emerald/20 border border-brand-emerald rounded"></span> <span class="text-brand-emerald">OK</span></div>
+                </div>
+            </section>
+            
+            <section class="bg-slate-850 border border-slate-800 rounded-xl shadow-xl overflow-hidden">
+                <div class="p-2 bg-slate-800/50 border-b border-slate-700">
+                    <h3 class="text-[10px] font-bold text-slate-300 tracking-wider uppercase flex items-center gap-1">
+                        <i class="fa-solid fa-cubes text-brand-blue"></i> Matriz 1: Cronograma Operativo de Sprints e Indicador Semáforo de Riesgo (S1 - S8)
+                    </h3>
+                </div>
+                <div class="overflow-x-auto w-full">
+                    <table class="w-full text-left border-collapse table-fixed min-w-[72rem]">
+                        <thead>
+                            <tr class="bg-slate-800/30 border-b border-slate-700/60 text-[9px] font-semibold text-slate-400 tracking-wider uppercase">
+                                <th class="py-1.5 px-1 text-center w-8">Pri</th>
+                                <th class="py-1.5 px-2 w-44 text-xs">Entidad Semántica</th>
+                                <th class="py-1.5 px-1 text-center w-8">Mb</th>
+                                <th class="py-1 px-0.5 text-center border-l border-slate-700/30 w-20">S1 <span class="block text-[7px] font-normal text-slate-500 lowercase">27-abr</span></th>
+                                <th class="py-1 px-0.5 text-center border-l border-slate-700/30 w-20">S2 <span class="block text-[7px] font-normal text-slate-500 lowercase">11-may</span></th>
+                                <th class="py-1 px-0.5 text-center border-l border-slate-700/30 w-20">S3 <span class="block text-[7px] font-normal text-slate-500 lowercase">25-may</span></th>
+                                <th class="py-1 px-0.5 text-center border-l border-slate-700/30 w-20">S4 <span class="block text-[7px] font-normal text-slate-500 lowercase">08-jun</span></th>
+                                <th class="py-1 px-0.5 text-center border-l border-slate-700/30 w-20 bg-slate-800/20">S5 <span class="block text-[7px] font-bold text-brand-violet lowercase">22-jun</span></th>
+                                <th class="py-1 px-0.5 text-center border-l border-slate-700/30 w-20">S6 <span class="block text-[7px] font-normal text-slate-500 lowercase">06-jul</span></th>
+                                <th class="py-1 px-0.5 text-center border-l border-slate-700/30 w-20">S7 <span class="block text-[7px] font-normal text-slate-500 lowercase">20-jul</span></th>
+                                <th class="py-1 px-0.5 text-center border-l border-slate-700/30 w-20">S8 <span class="block text-[7px] font-normal text-slate-500 lowercase">03-ago</span></th>
+                                <th class="py-1.5 px-1 text-center border-l border-slate-700/30 w-10 text-slate-300">🚦</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sprint-matrix-rows" class="divide-y divide-slate-800/40 text-[11px]">
+                            </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="bg-slate-850 border border-slate-800 rounded-xl shadow-xl overflow-hidden">
+                <div class="p-2.5 bg-slate-800/50 border-b border-slate-700">
+                    <h3 class="text-[11px] font-bold text-slate-300 tracking-wider uppercase flex items-center gap-1.5">
+                        <i class="fa-solid fa-list-check text-brand-emerald"></i> Matriz 2: Pipeline de Certificación Semántica y Hitos de Aprobación Pasos 1-5 Ordenada
+                    </h3>
+                </div>
+                <div class="overflow-x-auto w-full">
+                    <table class="w-full text-left border-collapse min-w-[75rem] table-fixed text-xs">
+                        <thead>
+                            <tr class="bg-slate-800/30 border-b border-slate-700/60 text-[11px] font-semibold text-slate-400 tracking-wider uppercase">
+                                <th class="py-3 px-2 text-center w-12">Pri</th>
+                                <th class="py-3 px-4 w-44">Entidad Semántica</th>
+                                <th class="py-3 px-1 text-center border-l border-slate-700/40 w-20 text-brand-blue bg-brand-blue/5">1. Analytics</th>
+                                <th class="py-3 px-2 text-center border-l border-slate-700/40 w-20 text-brand-violet bg-brand-violet/5">2. Cesar O.</th>
+                                <th class="py-3 px-2 text-center border-l border-slate-700/40 w-32 text-brand-amber bg-brand-amber/5">3. Data Eng.</th>
+                                <th class="py-3 px-2 text-center border-l border-slate-700/40 w-20 text-brand-rose bg-brand-rose/5">4. Luis Oidor</th>
+                                <th class="py-3 px-2 text-center border-l border-slate-700/40 w-20 text-brand-emerald bg-brand-emerald/5">5. Analytics Final</th>
+                                <th class="py-3 px-3 border-l border-slate-700/40 w-48 text-center text-slate-300 tracking-wide">NOTAS</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pipeline-matrix-rows" class="divide-y divide-slate-800/40 font-medium text-slate-300">
+                            </tbody>
+                    </table>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script>
+        const rolesOptions = ["--", "DA", "DE", "DM", "DQ"];
+        const sprintStates = ["—", "planeado", "en proceso", "bloqueado", "vacaciones", "completado"];
+        const workflowStates = ["planeado", "en desarrollo", "terminado", "bloqueado", "vacaciones"];
+
+        const originalDataset = [
+            { id: 1, priority: "2", loan_dep: true, entity: "Loan daily performance", table: "—", analytics: "Victor", engineer: "Jaen", sprints: { S1:{r1:"--",r2:"--",state:"—"}, S2:{r1:"--",r2:"--",state:"—"}, S3:{r1:"--",r2:"--",state:"—"}, S4:{r1:"--",r2:"--",state:"—"}, S5:{r1:"DE",r2:"--",state:"vacaciones"}, S6:{r1:"DE",r2:"--",state:"en proceso"}, S7:{r1:"DE",r2:"--",state:"planeado"}, S8:{r1:"--",r2:"--",state:"—"} }, steps: ["planeado", "planeado", "planeado", "planeado", "planeado"], comment: "" },
+            { id: 2, priority: "1", loan_dep: false, entity: "Digital Activity", table: "—", analytics: "Victor", engineer: "Jaen", sprints: { S1:{r1:"DE",r2:"--",state:"completado"}, S2:{r1:"DE",r2:"--",state:"completado"}, S3:{r1:"DE",r2:"--",state:"completado"}, S4:{r1:"--",r2:"--",state:"—"}, S5:{r1:"--",r2:"--",state:"—"}, S6:{r1:"--",r2:"--",state:"—"}, S7:{r1:"--",r2:"--",state:"—"}, S8:{r1:"--",r2:"--",state:"—"} }, steps: ["terminado", "terminado", "en desarrollo", "planeado", "planeado"], comment: "Origen limpio" },
+            { id: 3, priority: "1", loan_dep: true, entity: "Loan account reconciliation", table: "Bronce Layer: loan_account_reconciliation", analytics: "Gerardo", engineer: "Vero", sprints: { S1:{r1:"DE",r2:"--",state:"completado"}, S2:{r1:"DE",r2:"--",state:"completado"}, S3:{r1:"DE",r2:"--",state:"completado"}, S4:{r1:"--",r2:"--",state:"—"}, S5:{r1:"--",r2:"--",state:"—"}, S6:{r1:"--",r2:"--",state:"—"}, S7:{r1:"--",r2:"--",state:"—"}, S8:{r1:"--",r2:"--",state:"—"} }, steps: ["terminado", "terminado", "terminado", "en desarrollo", "planeado"], comment: "" },
+            { id: 4, priority: "1", loan_dep: true, entity: "LOAN_ACCOUNT_DAILY", table: "—", analytics: "Gerardo", engineer: "Vero", sprints: { S1:{r1:"DE",r2:"--",state:"completado"}, S2:{r1:"DE",r2:"--",state:"completado"}, S3:{r1:"DE",r2:"--",state:"completado"}, S4:{r1:"DE",r2:"--",state:"completado"}, S5:{r1:"--",r2:"--",state:"—"}, S6:{r1:"--",r2:"--",state:"—"}, S7:{r1:"--",r2:"--",state:"—"}, S8:{r1:"--",r2:"--",state:"—"} }, steps: ["terminado", "en desarrollo", "en desarrollo", "planeado", "planeado"], comment: "" },
+            { id: 7, priority: "1", loan_dep: false, entity: "Offer", table: "sdx_credito.semantic_offer", analytics: "Victor", engineer: "Jaen", sprints: { S1:{r1:"--",r2:"--",state:"—"}, S2:{r1:"DE",r2:"--",state:"completado"}, S3:{r1:"DE",r2:"--",state:"completado"}, S4:{r1:"DE",r2:"--",state:"completado"}, S5:{r1:"--",r2:"--",state:"—"}, S6:{r1:"--",r2:"--",state:"—"}, S7:{r1:"--",r2:"--",state:"—"}, S8:{r1:"--",r2:"--",state:"—"} }, steps: ["en desarrollo", "planeado", "planeado", "planeado", "planeado"], comment: "" },
+            { id: 8, priority: "1", loan_dep: false, entity: "Application", table: "sdx_credito.semantic_application", analytics: "Victor", engineer: "Jaen", sprints: { S1:{r1:"--",r2:"--",state:"—"}, S2:{r1:"DE",r2:"--",state:"completado"}, S3:{r1:"DE",r2:"--",state:"completado"}, S4:{r1:"DE",r2:"--",state:"completado"}, S5:{r1:"--",r2:"--",state:"—"}, S6:{r1:"--",r2:"--",state:"—"}, S7:{r1:"--",r2:"--",state:"—"}, S8:{r1:"--",r2:"--",state:"—"} }, steps: ["en desarrollo", "planeado", "planeado", "planeado", "planeado"], comment: "" },
+            { id: 5, priority: "1", loan_dep: true, entity: "Loan Summary Performance", table: "sdx_credito.semantic_loan_performance", analytics: "Victor", engineer: "Vero", sprints: { S1:{r1:"--",r2:"--",state:"—"}, S2:{r1:"--",r2:"--",state:"—"}, S3:{r1:"DE",r2:"--",state:"completado"}, S4:{r1:"DE",r2:"--",state:"completado"}, S5:{r1:"DE",r2:"--",state:"completado"}, S6:{r1:"--",r2:"--",state:"—"}, S7:{r1:"--",r2:"--",state:"—"}, S8:{r1:"--",r2:"--",state:"—"} }, steps: ["planeado", "planeado", "planeado", "planeado", "planeado"], comment: "Espera cierre diario" },
+            { id: 6, priority: "1", loan_dep: true, entity: "Member", table: "sdx_credito.semantic_member", analytics: "Gerardo", engineer: "Vero", sprints: { S1:{r1:"--",r2:"--",state:"—"}, S2:{r1:"--",r2:"--",state:"—"}, S3:{r1:"--",r2:"--",state:"—"}, S4:{r1:"--",r2:"--",state:"—"}, S5:{r1:"DE",r2:"--",state:"completado"}, S6:{r1:"DE",r2:"--",state:"completado"}, S7:{r1:"DE",r2:"--",state:"completado"}, S8:{r1:"DE",r2:"--",state:"—"} }, steps: ["planeado", "planeado", "planeado", "planeado", "planeado"], comment: "" },
+            { id: 9, priority: "2", loan_dep: false, entity: "Repayment", table: "sdx_credito.semantic_repayment", analytics: "Gerardo", engineer: "Vero", sprints: { S1:{r1:"--",r2:"--",state:"—"}, S2:{r1:"--",r2:"--",state:"—"}, S3:{r1:"--",r2:"--",state:"—"}, S4:{r1:"DE",r2:"--",state:"completado"}, S5:{r1:"DE",r2:"--",state:"completado"}, S6:{r1:"DE",r2:"--",state:"completado"}, S7:{r1:"--",r2:"--",state:"—"}, S8:{r1:"--",r2:"--",state:"—"} }, steps: ["planeado", "planeado", "planeado", "planeado", "planeado"], comment: "Desbloqueo C43 en S5" },
+            { id: 10, priority: "2", loan_dep: true, entity: "Model Response", table: "sdx_credito.semantic_model_response", analytics: "Victor", engineer: "Jaen", sprints: { S1:{r1:"--",r2:"--",state:"—"}, S2:{r1:"--",r2:"--",state:"—"}, S3:{r1:"--",r2:"--",state:"—"}, S4:{r1:"DE",r2:"--",state:"completado"}, S5:{r1:"DE",r2:"--",state:"completado"}, S6:{r1:"DE",r2:"--",state:"completado"}, S7:{r1:"--",r2:"--",state:"—"}, S8:{r1:"--",r2:"--",state:"—"} }, steps: ["planeado", "planeado", "planeado", "planeado", "planeado"], comment: "" },
+            { id: 11, priority: "1", loan_dep: false, entity: "Bureau Response", table: "sdx_credito.semantic_bureau_response", analytics: "Victor", engineer: "Jaen", sprints: { S1:{r1:"--",r2:"--",state:"—"}, S2:{r1:"DE",r2:"--",state:"completado"}, S3:{r1:"DE",r2:"--",state:"completado"}, S4:{r1:"DE",r2:"--",state:"completado"}, S5:{r1:"--",r2:"--",state:"—"}, S6:{r1:"--",r2:"--",state:"—"}, S7:{r1:"--",r2:"--",state:"—"}, S8:{r1:"--",r2:"--",state:"—"} }, steps: ["planeado", "planeado", "planeado", "planeado", "planeado"], comment: "" },
+            { id: 12, priority: "1", loan_dep: false, entity: "Disbursement Attempt", table: "sdx_credito.semantic_disbursement_attempt", analytics: "Gerardo", engineer: "Jaen", sprints: { S1:{r1:"--",r2:"--",state:"—"}, S2:{r1:"DE",r2:"--",state:"completado"}, S3:{r1:"DE",r2:"--",state:"completado"}, S4:{r1:"DE",r2:"--",state:"completado"}, S5:{r1:"--",r2:"--",state:"—"}, S6:{r1:"--",r2:"--",state:"—"}, S7:{r1:"--",r2:"--",state:"—"}, S8:{r1:"--",r2:"--",state:"—"} }, steps: ["planeado", "planeado", "planeado", "planeado", "planeado"], comment: "" },
+            { id: 13, priority: "3", loan_dep: true, entity: "Backoffice Case", table: "sdx_credito.semantic_backoffice_case", analytics: "Victor", engineer: "Sergio", sprints: { S1:{r1:"--",r2:"--",state:"—"}, S2:{r1:"--",r2:"--",state:"—"}, S3:{r1:"--",r2:"--",state:"—"}, S4:{r1:"--",r2:"--",state:"—"}, S5:{r1:"DE",r2:"--",state:"completado"}, S6:{r1:"DE",r2:"--",state:"completado"}, S7:{r1:"DE",r2:"--",state:"completado"}, S8:{r1:"--",r2:"--",state:"—"} }, steps: ["planeado", "planeado", "planeado", "planeado", "planeado"], comment: "Sergio toma CRM S7" },
+            { id: 14, priority: "3", loan_dep: true, entity: "Contact Outbound", table: "sdx_credito.semantic_contact_outbound", analytics: "Victor", engineer: "Sergio", sprints: { S1:{r1:"--",r2:"--",state:"—"}, S2:{r1:"--",r2:"--",state:"—"}, S3:{r1:"--",r2:"--",state:"—"}, S4:{r1:"--",r2:"--",state:"—"}, S5:{r1:"DE",r2:"--",state:"completado"}, S6:{r1:"DE",r2:"--",state:"completado"}, S7:{r1:"DE",r2:"--",state:"completado"}, S8:{r1:"--",r2:"--",state:"—"} }, steps: ["planeado", "planeado", "planeado", "planeado", "planeado"], comment: "" },
+            { id: 15, priority: "3", loan_dep: true, entity: "Contact Received", table: "sdx_credito.semantic_contact_received", analytics: "Victor", engineer: "Jaen", sprints: { S1:{r1:"--",r2:"--",state:"—"}, S2:{r1:"--",r2:"--",state:"—"}, S3:{r1:"--",r2:"--",state:"—"}, S4:{r1:"--",r2:"--",state:"—"}, S5:{r1:"--",r2:"--",state:"—"}, S6:{r1:"DE",r2:"--",state:"completado"}, S7:{r1:"DE",r2:"--",state:"completado"}, S8:{r1:"DE",r2:"--",state:"completado"} }, steps: ["planeado", "planeado", "planeado", "planeado", "planeado"], comment: "" },
+            { id: 16, priority: "3", loan_dep: true, entity: "Agent Outbound", table: "sdx_credito.semantic_agent_outbound", analytics: "Victor", engineer: "Jaen", sprints: { S1:{r1:"--",r2:"--",state:"—"}, S2:{r1:"--",r2:"--",state:"—"}, S3:{r1:"--",r2:"--",state:"—"}, S4:{r1:"--",r2:"--",state:"—"}, S5:{r1:"--",r2:"--",state:"—"}, S6:{r1:"DE",r2:"--",state:"completado"}, S7:{r1:"DE",r2:"--",state:"completado"}, S8:{r1:"DE",r2:"--",state:"completado"} }, steps: ["planeado", "planeado", "planeado", "planeado", "planeado"], comment: "" },
+            { id: 17, priority: "3", loan_dep: true, entity: "Agent Inbound", table: "sdx_credito.semantic_agent_inbound", analytics: "Victor", engineer: "Vero", sprints: { S1:{r1:"--",r2:"--",state:"—"}, S2:{r1:"--",r2:"--",state:"—"}, S3:{r1:"--",r2:"--",state:"—"}, S4:{r1:"--",r2:"--",state:"—"}, S5:{r1:"--",r2:"--",state:"—"}, S6:{r1:"DE",r2:"--",state:"completado"}, S7:{r1:"DE",r2:"--",state:"completado"}, S8:{r1:"DE",r2:"--",state:"completado"} }, steps: ["planeado", "planeado", "planeado", "planeado", "planeado"], comment: "" }
+        ];
+
+        let masterData = [];
+
+        function initWorkspace() {
+            const memory = localStorage.getItem("spin_ordered_workspace_v17");
+            masterData = memory ? JSON.parse(memory) : JSON.parse(JSON.stringify(originalDataset));
+            
+            const memberRow = masterData.find(r => r.entity === "Member");
+            if (memberRow) { memberRow.priority = "1"; }
+
+            injectCurrentDate();
+            sortDatasetMaster();
+            renderMatrices();
+            runCalculations();
+        }
+
+        function injectCurrentDate() {
+            const dateObj = new Date();
+            const months = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+            document.getElementById("live-header-date").innerText = `${dateObj.getDate()}-${months[dateObj.getMonth()]}-${dateObj.getFullYear()}`;
+        }
+
+        function saveToMemory() { 
+            localStorage.setItem("spin_ordered_workspace_v17", JSON.stringify(masterData)); 
+            runCalculations();
+        }
+
+        function sortDatasetMaster() {
+            masterData.sort((a, b) => {
+                const valA = a.priority === "—" ? 99 : parseInt(a.priority);
+                const valB = b.priority === "—" ? 99 : parseInt(b.priority);
+                if (valA !== valB) return valA - valB;
+                return a.entity.localeCompare(b.entity);
+            });
+        }
+
+        function updateSprintField(entityId, sprintKey, field, value) {
+            const row = masterData.find(r => r.id === entityId);
+            if (row) {
+                row.sprints[sprintKey][field] = value;
+                saveToMemory();
+            }
+        }
+
+        function cycleSprintStateDirect(entityId, sprintKey) {
+            const row = masterData.find(r => r.id === entityId);
+            if (!row) return;
+            row.sprints[sprintKey].state = sprintStates[(sprintStates.indexOf(row.sprints[sprintKey].state) + 1) % sprintStates.length];
+            saveToMemory();
+            renderMatrices();
+        }
+
+        function cycleStepState(entityId, stepIndex) {
+            const row = masterData.find(r => r.id === entityId);
+            if (!row) return;
+            row.steps[stepIndex] = workflowStates[(workflowStates.indexOf(row.steps[stepIndex]) + 1) % workflowStates.length];
+            saveToMemory();
+            renderMatrices();
+        }
+
+        function updateComment(entityId, textValue) {
+            const row = masterData.find(r => r.id === entityId);
+            if (row) { row.comment = textValue; saveToMemory(); }
+        }
+
+        function getSprintCellBg(state) {
+            switch(state) {
+                case "—": return "bg-slate-900/30 border-slate-800 text-slate-600";
+                case "planeado": return "bg-slate-800 text-slate-300 border-slate-700/60";
+                case "en proceso": return "bg-brand-blue/10 text-brand-blue border-brand-blue/30";
+                case "bloqueado": return "bg-brand-rose/15 text-brand-rose border-brand-rose/30 animate-pulse";
+                case "vacaciones": return "bg-brand-violet/15 text-brand-violet border-brand-violet/30";
+                case "completado": return "bg-brand-emerald/15 text-brand-emerald border-brand-emerald/30";
+                default: return "bg-slate-900/30 border-slate-800";
+            }
+        }
+
+        function getPipelineButtonVisuals(status) {
+            switch(status) {
+                case "planeado": return "bg-slate-800 border-slate-700 text-slate-400 hover:border-slate-500 hover:text-slate-200";
+                case "en desarrollo": return "bg-brand-blue/15 text-brand-blue border-brand-blue/40 font-semibold";
+                case "terminado": return "bg-brand-emerald/20 text-brand-emerald border-brand-emerald/40 font-bold";
+                case "bloqueado": return "bg-brand-rose/20 text-brand-rose border-brand-rose/40 font-bold animate-pulse";
+                case "vacaciones": return "bg-brand-violet/20 text-brand-violet border-brand-violet/40 font-medium";
+                default: return "bg-slate-800 border-slate-700 text-slate-400";
+            }
+        }
+
+        function getTrafficLightIcon(row) {
+            if (row.steps.includes("bloqueado")) {
+                return '<span class="text-brand-rose text-xs" title="Bloqueado"><i class="fa-solid fa-circle-dot animate-pulse"></i>🔴</span>';
+            }
+            if (row.steps[4] === "terminado") {
+                return '<span class="text-brand-emerald text-xs" title="Certificado OK"><i class="fa-solid fa-circle-check"></i>🟢</span>';
+            }
+            return '<span class="text-brand-amber text-xs" title="En Proceso"><i class="fa-solid fa-circle-ellipsis"></i>🟡</span>';
+        }
+
+        function renderMatrices() {
+            const sprintBody = document.getElementById("sprint-matrix-rows");
+            const pipelineBody = document.getElementById("pipeline-matrix-rows");
+            
+            sprintBody.innerHTML = "";
+            pipelineBody.innerHTML = "";
+
+            const filterEng = document.getElementById("filter-engineer").value;
+            const filterAna = document.getElementById("filter-analytics").value;
+
+            masterData.forEach(row => {
+                if (filterEng !== "all" && row.engineer !== filterEng) return;
+                if (filterAna !== "all" && row.analytics !== filterAna) return;
+
+                const pColor = row.priority === "1" ? "bg-brand-rose/10 text-brand-rose border-brand-rose/20" : row.priority === "2" ? "bg-brand-amber/10 text-brand-amber border-brand-amber/20" : "bg-brand-blue/10 text-brand-blue border-brand-blue/20";
+
+                // --- MATRIZ 1 ---
+                const trSprint = document.createElement("tr");
+                trSprint.className = "hover:bg-slate-800/10 border-b border-slate-800/40 transition text-slate-300";
+                
+                let sprintsCellsHTML = "";
+                Object.keys(row.sprints).forEach(s => {
+                    const sprintObj = row.sprints[s];
+                    const cellBg = s === "S5" ? "bg-slate-800/10" : "";
+
+                    let r1OptionsHTML = "", r2OptionsHTML = "";
+                    rolesOptions.forEach(opt => {
+                        r1OptionsHTML += `<option value="${opt}" ${sprintObj.r1 === opt ? 'selected' : ''}>${opt}</option>`;
+                        r2OptionsHTML += `<option value="${opt}" ${sprintObj.r2 === opt ? 'selected' : ''}>${opt}</option>`;
+                    });
+
+                    sprintsCellsHTML += `
+                        <td class="p-0.5 border-l border-slate-800/40 transition-all ${getSprintCellBg(sprintObj.state)} ${cellBg}">
+                            <div class="flex flex-col gap-0.5 p-0.5 rounded">
+                                <div class="grid grid-cols-2 gap-0.5">
+                                    <select onchange="updateSprintField(${row.id}, '${s}', 'r1', this.value)" class="bg-slate-800/90 border border-slate-700/40 text-[7px] font-bold text-slate-200 rounded text-center focus:outline-none py-0.5 cursor-pointer leading-none px-0.5">
+                                        ${r1OptionsHTML}
+                                    </select>
+                                    <select onchange="updateSprintField(${row.id}, '${s}', 'r2', this.value)" class="bg-slate-800/80 border border-slate-700/40 text-[7px] font-bold text-slate-200 rounded text-center focus:outline-none py-0.5 cursor-pointer leading-none px-0.5">
+                                        ${r2OptionsHTML}
+                                    </select>
+                                </div>
+                                <button onclick="cycleSprintStateDirect(${row.id}, '${s}')" class="w-full py-0.5 border border-slate-700/30 text-[7px] rounded uppercase font-bold tracking-tight transition truncate leading-none">
+                                    ${sprintObj.state === '—' ? '—' : sprintObj.state}
+                                </button>
+                            </div>
+                        </td>
+                    `;
+                });
+
+                trSprint.innerHTML = `
+                    <td class="py-1 px-1 text-center"><span class="px-1 py-0.5 rounded text-[8px] border font-bold ${pColor}">${row.priority}</span></td>
+                    <td class="py-1 px-2 font-bold text-white truncate max-w-[10rem] text-[11px]">${row.entity}</td>
+                    <td class="py-1 px-1 text-center font-mono font-bold text-[9px] text-slate-500">${row.loan_dep ? 'X' : '—'}</td>
+                    ${sprintsCellsHTML}
+                    <td class="py-1 px-1 text-center border-l border-slate-800/40">${getTrafficLightIcon(row)}</td>
+                `;
+                sprintBody.appendChild(trSprint);
+
+                // --- MATRIZ 2 ---
+                const trPipe = document.createElement("tr");
+                trPipe.className = "hover:bg-slate-800/20 border-b border-slate-800/40 transition text-slate-200";
+
+                trPipe.innerHTML = `
+                    <td class="py-2.5 px-2 text-center border-r border-slate-800/40"><span class="px-1.5 py-0.5 rounded text-[10px] border font-bold ${pColor}">${row.priority}</span></td>
+                    <td class="py-2.5 px-4 font-bold text-white text-xs tracking-wide truncate max-w-[10rem]">${row.entity}</td>
+                    <td class="p-1 border-l border-slate-800/50 w-20"><button onclick="cycleStepState(${row.id}, 0)" class="w-full py-2 rounded-md border text-[10px] transition text-center capitalize ${getPipelineButtonVisuals(row.steps[0])}"><span class="block font-bold truncate">${row.analytics}</span><span class="text-[9px] opacity-80 block mt-0.5">${row.steps[0]}</span></button></td>
+                    <td class="p-1 border-l border-slate-800/50 bg-slate-800/5 w-20"><button onclick="cycleStepState(${row.id}, 1)" class="w-full py-2 rounded-md border text-[10px] transition text-center capitalize ${getPipelineButtonVisuals(row.steps[1])}"><span class="block font-bold">Cesar O.</span><span class="text-[9px] opacity-80 block mt-0.5">${row.steps[1]}</span></button></td>
+                    <td class="p-1 border-l border-slate-800/50 w-20"><button onclick="cycleStepState(${row.id}, 2)" class="w-full py-2 rounded-md border text-[10px] transition text-center capitalize ${getPipelineButtonVisuals(row.steps[2])}"><span class="block font-bold truncate">${row.engineer}</span><span class="text-[9px] opacity-80 block mt-0.5">${row.steps[2]}</span></button></td>
+                    <td class="p-1 border-l border-slate-800/50 bg-slate-800/5 w-20"><button onclick="cycleStepState(${row.id}, 3)" class="w-full py-2 rounded-md border text-[10px] transition text-center capitalize ${getPipelineButtonVisuals(row.steps[3])}"><span class="block font-bold">Luis Oidor</span><span class="text-[9px] opacity-80 block mt-0.5">${row.steps[3]}</span></button></td>
+                    <td class="p-1 border-l border-slate-800/50 w-20"><button onclick="cycleStepState(${row.id}, 4)" class="w-full py-2 rounded-md border text-[10px] transition text-center capitalize ${getPipelineButtonVisuals(row.steps[4])}"><span class="block font-bold truncate">${row.analytics}</span><span class="text-[9px] opacity-80 block mt-0.5">${row.steps[4]}</span></button></td>
+                    <td class="p-1 border-l border-slate-800/50 w-48 align-middle">
+                        <textarea rows="2" oninput="updateComment(${row.id}, this.value)" placeholder="Añadir notas..." 
+                            class="w-full h-[36px] bg-slate-900 border border-slate-700/50 hover:border-slate-500 rounded-md px-2 py-1 text-[10px] text-slate-200 focus:outline-none placeholder-slate-700 transition block font-medium overflow-hidden">${row.comment}</textarea>
+                    </td>
+                `;
+                pipelineBody.appendChild(trPipe);
+            });
+        }
+
+        function runCalculations() {
+            let totalMilestones = 0, completedMilestones = 0, finishedLayersCount = 0, totalRedAlerts = 0;
+            masterData.forEach(row => {
+                row.steps.forEach(step => {
+                    totalMilestones++;
+                    if (step === "terminado") completedMilestones++;
+                });
+                if (row.steps.includes("bloqueado")) totalRedAlerts++;
+                if (row.steps[4] === "terminado") finishedLayersCount++;
+            });
+            const overallProgressPct = totalMilestones > 0 ? Math.round((completedMilestones / totalMilestones) * 100) : 0;
+            document.getElementById("kpi-progress").innerText = overallProgressPct + "%";
+            document.getElementById("kpi-progress-bar").style.width = overallProgressPct + "%";
+            document.getElementById("kpi-completed").innerText = finishedLayersCount;
+            document.getElementById("kpi-red-alerts").innerText = totalRedAlerts;
+        }
+
+        function applyFilters() { renderMatrices(); }
+
+        function exportToImage() {
+            const area = document.getElementById("capture-area");
+            html2canvas(area, { backgroundColor: "#0f172a", scale: 2, logging: false, useCORS: true }).then(canvas => {
+                const imageUri = canvas.toDataURL("image/png");
+                const link = document.createElement("a");
+                link.download = `Master_Dashboard_Final_${document.getElementById("live-header-date").innerText}.png`;
+                link.href = imageUri;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            });
+        }
+
+        function exportPipelineCSV() {
+            let csv = "data:text/csv;charset=utf-8,Prioridad,Entidad,MambuDep,Notas\r\n";
+            masterData.forEach(r => { csv += `${r.priority},"${r.entity}",${r.loan_dep?'SI':'NO'},"${r.comment}"\r\n`; });
+            const link = document.createElement("a");
+            link.setAttribute("href", encodeURI(csv));
+            link.setAttribute("download", "Master_Matrix.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function resetPipeline() {
+            if (confirm("¿Estás seguro de restablecer el espacio de trabajo completo al plan base?")) {
+                masterData = JSON.parse(JSON.stringify(originalDataset));
+                sortDatasetMaster();
+                saveToMemory();
+                renderMatrices();
+                runCalculations();
+            }
+        }
+
+        window.onload = initWorkspace;
+    </script>
+</body>
+</html>
